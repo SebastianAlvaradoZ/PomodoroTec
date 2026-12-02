@@ -239,7 +239,7 @@ class PomodoroViewModel(application: Application) : AndroidViewModel(application
 
         val progress = ((timeRemainingInMillis * 100) / totalTimeInMillis).toInt()
 
-        val builder = NotificationCompat.Builder(context, MainActivity.CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, PomodoroNotifications.CHANNEL_ALERTS)
             .setSmallIcon(
                 if (_currentPhase.value == Phase.FOCUS) R.drawable.baseline_center_focus_strong_24
                 else R.drawable.baseline_free_breakfast_24
@@ -281,7 +281,7 @@ class PomodoroViewModel(application: Application) : AndroidViewModel(application
                     android.Manifest.permission.POST_NOTIFICATIONS
                 ) == PackageManager.PERMISSION_GRANTED
             ) {
-                notify(MainActivity.NOTIFICATION_ID, builder.build())
+                notify(PomodoroNotifications.ALERT_NOTIFICATION_ID, builder.build())
             }
         }
     }
