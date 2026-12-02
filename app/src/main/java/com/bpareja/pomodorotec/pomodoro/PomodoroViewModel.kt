@@ -149,7 +149,7 @@ class PomodoroViewModel(application: Application) : AndroidViewModel(application
     fun pauseTimer() {
         countDownTimer?.cancel()
         _isRunning.value = false
-        // Actualizar notificación si quieres aquí
+        updateTimerNotification() // muestra el estado "en pausa" con el botón Reanudar
     }
 
     fun resetTimer() {
@@ -162,7 +162,7 @@ class PomodoroViewModel(application: Application) : AndroidViewModel(application
         _progress.value = 0f
         _isSkipBreakButtonVisible.value = false
         _completedPomodoros.value = 0
-        // Actualizar widget aquí también si quieres
+        PomodoroNotifications.cancelAll(context) // al terminar no deben quedar notificaciones
         updateWidgetData()
     }
 
@@ -173,7 +173,8 @@ class PomodoroViewModel(application: Application) : AndroidViewModel(application
             context,
             _currentPhase.value ?: Phase.FOCUS,
             timeRemainingInMillis,
-            totalTimeInMillis
+            totalTimeInMillis,
+            _isRunning.value == true
         )
     }
 

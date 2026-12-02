@@ -69,37 +69,63 @@ object PomodoroNotifications {
      * El sistema dibuja la cuenta regresiva por sí mismo (cronómetro en modo countdown)
      * y la barra de progreso se actualiza en cada tick del CountDownTimer.
      */
-    fun showTimer(context: Context, phase: Phase, remainingMs: Long, totalMs: Long) {
+    fun showTimer(
+        context: Context,
+        phase: Phase,
+        remainingMs: Long,
+        totalMs: Long,
+        isRunning: Boolean
+    ) {
         val isFocus = phase == Phase.FOCUS
+        val phaseName = if (isFocus) "Concentración" else "Descanso"
         val progress = if (totalMs > 0) (((totalMs - remainingMs) * 100) / totalMs).toInt() else 0
 
         val builder = NotificationCompat.Builder(context, CHANNEL_TIMER)
             .setSmallIcon(phaseIcon(phase))
-            .setContentTitle(if (isFocus) "🎯 Concentración en curso" else "☕ Descanso en curso")
-            .setContentText(if (isFocus) "Mantén el enfoque, vas muy bien" else "Despéjate: estira, respira y toma agua")
             .setSubText(if (isFocus) "Pomodoro" else "Pausa activa")
-            // Cuenta regresiva en vivo dibujada por el sistema
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
-            .setWhen(System.currentTimeMillis() + remainingMs)
-            .setShowWhen(true)
             .setProgress(100, progress, false)
             .setColor(phaseColor(phase))
-            .setOngoing(true)          // no se puede descartar deslizando mientras corre
             .setOnlyAlertOnce(true)    // las actualizaciones no vuelven a sonar
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC) // visible en pantalla de bloqueo
             .setContentIntent(openAppIntent(context))
-            .addAction(R.drawable.baseline_pause_circle_24, "Pausar", actionIntent(context, "PAUSE_TIMER", 1))
-            .addAction(R.drawable.ic_resume, "Reanudar", actionIntent(context, "RESUME_TIMER", 2))
-            .addAction(R.drawable.ic_stop, "Terminar", actionIntent(context, "END_TIMER", 4))
 
+        if (isRunning) {
+            builder
+                .setContentTitle(if (isFocus) "🎯 Concentración en curso" else "☕ Descanso en curso")
+                .setContentText(if (isFocus) "Mantén el enfoque, vas muy bien" else "Despéjate: estira, respira y toma agua")
+                // Cuenta regresiva en vivo dibujada por el sistema
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+                .setWhen(System.currentTimeMillis() + remainingMs)
+                .setShowWhen(true)
+                .setOngoing(true) // no se puede descartar deslizando mientras corre
+                .addAction(R.drawable.baseline_pause_circle_24, "Pausar", actionIntent(context, "PAUSE_TIMER", 1))
+        } else {
+            builder
+                .setContentTitle("⏸ $phaseName en pausa")
+                .setContentText("Quedan ${PomodoroViewModel.formatTime(remainingMs)}. Reanuda cuando estés listo.")
+                .setShowWhen(false)
+                .setOngoing(false) // en pausa el usuario puede descartarla
+                .addAction(R.drawable.ic_resume, "Reanudar", actionIntent(context, "RESUME_TIMER", 2))
+        }
+
+        // Android muestra como máximo 3 botones: [Pausar | Reanudar], Terminar y Saltar descanso
+        builder.addAction(R.drawable.ic_stop, "Terminar", actionIntent(context, "END_TIMER", 4))
         if (!isFocus) {
             builder.addAction(R.drawable.ic_skip, "Saltar descanso", actionIntent(context, "SKIP_BREAK", 3))
         }
 
         notify(context, TIMER_NOTIFICATION_ID, builder)
+    }
+
+    /** Quita todas las notificaciones del pomodoro (al terminar o reiniciar). */
+    fun cancelAll(context: Context) {
+        NotificationManagerCompat.from(context).apply {
+            cancel(TIMER_NOTIFICATION_ID)
+            cancel(ALERT_NOTIFICATION_ID)
+        }
     }
 
     // ------------------ ALERTA DE FASE COMPLETADA ------------------
