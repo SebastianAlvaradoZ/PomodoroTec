@@ -56,6 +56,9 @@ class PomodoroViewModel(application: Application) : AndroidViewModel(application
     private val _progress = MutableLiveData(0f) // Progreso (0-1)
     val progress: LiveData<Float> = _progress
 
+    private val _completedPomodoros = MutableLiveData(0) // Pomodoros completados en la sesión
+    val completedPomodoros: LiveData<Int> = _completedPomodoros
+
     // Variables de control del timer
     private var countDownTimer: CountDownTimer? = null
 
@@ -108,8 +111,18 @@ class PomodoroViewModel(application: Application) : AndroidViewModel(application
                 _isRunning.value = false
                 _progress.value = 1f
                 when (_currentPhase.value) {
-                    Phase.FOCUS -> startBreakSession()
-                    Phase.BREAK -> startFocusSession()
+                    Phase.FOCUS -> {
+                        val completed = (_completedPomodoros.value ?: 0) + 1
+                        _completedPomodoros.value = completed
+                        PomodoroNotifications.showPhaseFinished(context, Phase.FOCUS, completed)
+                        startBreakSession()
+                    }
+                    Phase.BREAK -> {
+                        PomodoroNotifications.showPhaseFinished(
+                            context, Phase.BREAK, _completedPomodoros.value ?: 0
+                        )
+                        startFocusSession()
+                    }
                     null -> {}
                 }
             }
@@ -148,6 +161,7 @@ class PomodoroViewModel(application: Application) : AndroidViewModel(application
         _timeLeft.value = formatTime(FOCUS_TIME_MS)
         _progress.value = 0f
         _isSkipBreakButtonVisible.value = false
+        _completedPomodoros.value = 0
         // Actualizar widget aquí también si quieres
         updateWidgetData()
     }

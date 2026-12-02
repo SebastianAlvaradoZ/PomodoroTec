@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -100,11 +102,70 @@ object PomodoroNotifications {
         notify(context, TIMER_NOTIFICATION_ID, builder)
     }
 
+    // ------------------ ALERTA DE FASE COMPLETADA ------------------
+
+    /**
+     * Aviso con sonido y vibración (canal de alertas) cuando termina una fase.
+     * Felicita al usuario, le dice qué sigue y lleva la cuenta de pomodoros.
+     */
+    fun showPhaseFinished(context: Context, finishedPhase: Phase, completedPomodoros: Int) {
+        val title: String
+        val message: String
+        val image: Int
+        val nextPhase: Phase
+
+        if (finishedPhase == Phase.FOCUS) {
+            nextPhase = Phase.BREAK
+            image = R.drawable.break_image
+            if (completedPomodoros % 4 == 0) {
+                title = "🏆 ¡$completedPomodoros pomodoros completados!"
+                message = "Excelente racha. Aprovecha el descanso para alejarte de la pantalla."
+            } else {
+                title = "✅ ¡Pomodoro #$completedPomodoros completado!"
+                message = "Buen trabajo. Tómate ${describeDuration(PomodoroViewModel.BREAK_TIME_MS)} de descanso."
+            }
+        } else {
+            nextPhase = Phase.FOCUS
+            image = R.drawable.focus_image
+            title = "💪 ¡Se acabó el descanso!"
+            message = "Hora de volver a concentrarte. Llevas $completedPomodoros " +
+                    (if (completedPomodoros == 1) "pomodoro" else "pomodoros") + " en esta sesión."
+        }
+
+        val picture = BitmapFactory.decodeResource(context.resources, image)
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(phaseIcon(nextPhase))
+            .setContentTitle(title)
+            .setContentText(message)
+            .setLargeIcon(picture) // miniatura cuando está contraída
+            .setStyle(
+                NotificationCompat.BigPictureStyle()
+                    .bigPicture(picture)
+                    .bigLargeIcon(null as Bitmap?) // al expandir solo se ve la imagen grande
+                    .setSummaryText(message)
+            )
+            .setColor(phaseColor(nextPhase))
+            .setPriority(NotificationCompat.PRIORITY_HIGH) // para Android 7 o menor
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+
+        notify(context, ALERT_NOTIFICATION_ID, builder)
+    }
+
     // ------------------------- UTILIDADES -------------------------
 
     private fun phaseIcon(phase: Phase) =
         if (phase == Phase.FOCUS) R.drawable.baseline_center_focus_strong_24
         else R.drawable.baseline_free_breakfast_24
+
+    /** 300000 ms -> "5 minutos", 10000 ms -> "10 segundos" (modo prueba). */
+    private fun describeDuration(millis: Long): String {
+        val seconds = millis / 1000
+        return if (seconds >= 60) "${seconds / 60} minutos" else "$seconds segundos"
+    }
 
     private fun phaseColor(phase: Phase) =
         if (phase == Phase.FOCUS) Color.rgb(178, 34, 34) else Color.rgb(46, 139, 87)
